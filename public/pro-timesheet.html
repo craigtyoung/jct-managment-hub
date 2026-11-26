@@ -167,6 +167,13 @@
     .ov-cancel-btn{padding:5px 10px;border-radius:100px;background:none;border:none;font-family:var(--font-body);font-size:12px;color:var(--text-3);cursor:pointer;transition:color 0.15s;}
     .ov-cancel-btn:hover{color:var(--text-2);}
 
+    /* ── Mark-strings-paid confirm dialog ── */
+    .sp-overlay{position:fixed;inset:0;background:rgba(12,23,56,0.45);z-index:300;align-items:center;justify-content:center;padding:16px;}
+    .sp-box{background:#fff;border-radius:14px;padding:20px 22px;width:100%;max-width:340px;box-shadow:0 12px 40px rgba(0,0,0,0.25);}
+    .sp-title{font-family:var(--font-body);font-size:16px;font-weight:800;color:var(--text);}
+    .sp-sub{font-size:13px;color:var(--text-2);margin:6px 0 2px;line-height:1.5;}
+    .sp-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+
     /* ── Person card footer (expenses) ── */
     .person-footer{
       padding:14px 20px;border-top:1px solid var(--border);
@@ -544,6 +551,10 @@
         : `<span class="hours-pill none">No hours logged</span>`;
       const sc = stringByStaff[person.id];
       const stringPill = sc && sc.total ? `<span class="hours-pill has" title="Rackets strung this period (Pro Shop String Log)" style="background:rgba(44,92,156,0.10);color:var(--blue)">🎾 ${sc.total} strung</span>` : '';
+      const stringMismatch = sc && sc.mismatch ? `<span class="hours-pill has" style="background:rgba(217,119,6,0.14);color:var(--amber)" title="Live count is ${sc.total}, but ${sc.paid_mark.count} was marked paid for this period — a string entry changed after payroll ran. Check before paying.">⚠️ string count changed</span>` : '';
+      const markStringBtn = (isManagement && sc && sc.total)
+        ? `<button class="today-btn" onclick="openMarkStringPaid(${person.id})">${sc.paid_mark ? 'Re-mark' : 'Mark'} strings paid</button>`
+        : '';
       // Management-only bulk action — confirming each class one checkbox at a time was
       // the ask to replace; keeps the individual checkboxes too for a pro's own granular
       // self-serve confirmation.
@@ -567,6 +578,8 @@
               <span class="progress-text">${confirmed}/${person.rows.length} classes</span>
               ${hoursPill}
               ${stringPill}
+              ${stringMismatch}
+              ${markStringBtn}
               ${checkAllBtn}
             </div>
           </div>
@@ -857,9 +870,45 @@
     </div>
   </div>
 
+  <!-- Mark a stringer's period count as paid (snapshot, catches late-edited entries) -->
+  <div class="sp-overlay" id="sp-overlay" style="display:none" onclick="if(event.target===this)closeMarkStringPaid()">
+    <div class="sp-box" role="dialog" aria-modal="true" aria-labelledby="sp-title">
+      <div class="sp-title" id="sp-title">Mark strings paid</div>
+      <div class="sp-sub" id="sp-sub"></div>
+      <div class="sp-actions">
+        <button class="ov-cancel-btn" type="button" onclick="closeMarkStringPaid()">Cancel</button>
+        <button class="ov-save-btn" type="button" onclick="confirmMarkStringPaid()">Mark paid</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     function mnavOpenMore(){ document.getElementById('mnav-more-backdrop').classList.add('open'); }
     function mnavCloseMore(){ document.getElementById('mnav-more-backdrop').classList.remove('open'); }
+
+    // ── Mark strings paid (period snapshot) ──────────────────────────
+    let spStaffId = null;
+    function openMarkStringPaid(staffId) {
+      const sc = stringByStaff[staffId];
+      if (!sc) return;
+      spStaffId = staffId;
+      document.getElementById('sp-sub').textContent =
+        `Snapshot ${sc.total} racket${sc.total === 1 ? '' : 's'} strung by ${sc.name} this period (${currentStart} to ${currentEnd}) as paid. If the string log changes for this period afterward, it'll show a "string count changed" flag here.`;
+      document.getElementById('sp-overlay').style.display = 'flex';
+    }
+    function closeMarkStringPaid() { spStaffId = null; document.getElementById('sp-overlay').style.display = 'none'; }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && spStaffId != null) closeMarkStringPaid(); });
+    async function confirmMarkStringPaid() {
+      const staffId = spStaffId;
+      closeMarkStringPaid();
+      try {
+        await fetch('/api/proshop/strings/mark-period-paid', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ staff_id: staffId, start: currentStart, end: currentEnd }),
+        });
+        load(true);
+      } catch (e) { alert('Failed to mark strings paid.'); }
+    }
   </script>
   <script src="/staff-avatar.js"></script>
   <script src="/chat-widget.js"></script>

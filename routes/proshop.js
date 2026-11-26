@@ -58,4 +58,16 @@ router.delete('/strings/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+// Payroll: snapshot a stringer's period count as paid (management only) — see
+// db.markStringPeriodPaid for why (a "strung by" filled in after a period's payroll
+// already ran would otherwise slip through silently).
+router.post('/strings/mark-period-paid', (req, res) => {
+  if (!isMgmt(req.actingStaffId)) return res.status(403).json({ error: 'Management only' });
+  const { staff_id, start, end } = req.body;
+  if (!staff_id || !start || !end) return res.status(400).json({ error: 'staff_id, start, end required' });
+  const rec = db.markStringPeriodPaid(staff_id, start, end, req.actingStaffId);
+  sse.broadcast('update');
+  res.json({ ok: true, record: rec });
+});
+
 module.exports = router;

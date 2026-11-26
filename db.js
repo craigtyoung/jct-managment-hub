@@ -3253,7 +3253,48 @@ function getStringCounts(start, end) {
     map[k] = map[k] || { staff_id: k, name: nameById[k] || '—', color: colorById[k] || '#2c5c9c', total: 0, unpaid: 0 };
     map[k].total++; if (!l.paid) map[k].unpaid++;
   });
-  return Object.values(map).sort((a, b) => b.total - a.total);
+  const out = Object.values(map).sort((a, b) => b.total - a.total);
+  // Attach payroll-period-paid status when a period is given (see markStringPeriodPaid
+  // below) — flags a mismatch if the live count no longer matches what was snapshotted
+  // as paid, e.g. a "strung by" filled in after the period's payroll already ran.
+  if (start) {
+    const seen = new Set(out.map(c => c.staff_id));
+    out.forEach(c => {
+      const rec = getStringPeriodPaidRecord(c.staff_id, start);
+      if (rec) { c.paid_mark = { count: rec.count, marked_at: rec.marked_at }; c.mismatch = rec.count !== c.total; }
+    });
+    (_data.string_period_paid || []).filter(r => r.period_start === start && !seen.has(r.staff_id)).forEach(r => {
+      out.push({
+        staff_id: r.staff_id, name: nameById[r.staff_id] || '—', color: colorById[r.staff_id] || '#2c5c9c',
+        total: 0, unpaid: 0, paid_mark: { count: r.count, marked_at: r.marked_at }, mismatch: r.count !== 0,
+      });
+    });
+  }
+  return out;
+}
+
+// Snapshots a stringer's live count for a period at the moment payroll is marked paid
+// for it. The count above is always recalculated live from string_logs, so an entry
+// edited after its period was already paid (e.g. "strung by" filled in late) would
+// otherwise slip through silently — flagged as a mismatch instead.
+// Root cause this exists: Lilly's Amy Chen racket, strung Nov 15 2026, had "strung by"
+// filled in after the Nov 1-15 payroll period had already been paid out.
+function markStringPeriodPaid(staffId, start, end, actingStaffId) {
+  if (!Array.isArray(_data.string_period_paid)) _data.string_period_paid = [];
+  const sid = parseInt(staffId);
+  const found = getStringCounts(start, end).find(c => c.staff_id === sid);
+  const count = found ? found.total : 0;
+  let rec = _data.string_period_paid.find(r => r.staff_id === sid && r.period_start === start);
+  if (rec) { rec.count = count; rec.period_end = end; rec.marked_by = actingStaffId || null; rec.marked_at = now(); }
+  else {
+    rec = { staff_id: sid, period_start: start, period_end: end, count, marked_by: actingStaffId || null, marked_at: now() };
+    _data.string_period_paid.push(rec);
+  }
+  save();
+  return rec;
+}
+function getStringPeriodPaidRecord(staffId, start) {
+  return (_data.string_period_paid || []).find(r => r.staff_id === parseInt(staffId) && r.period_start === start) || null;
 }
 
 // ─── Pro Shop: Academy Apparel ────────────────────────────────────────────────
@@ -5738,6 +5779,8 @@ module.exports = {
   updateStringLog,
   deleteStringLog,
   getStringCounts,
+  markStringPeriodPaid,
+  getStringPeriodPaidRecord,
   getApparelSummary, getApparelClasses, getApparelSettings, updateApparelSettings, canApproveApparel,
   getApparelRequests, addApparelRequest, approveApparelRequest, declineApparelRequest,
   cancelApparelRequest, issueApparelRequest, reverseApparelRequest,
