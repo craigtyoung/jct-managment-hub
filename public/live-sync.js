@@ -20,9 +20,13 @@
   }
   try {
     var es = new EventSource('/api/events');
-    es.onmessage = function () {
+    es.onmessage = function (event) {
       var fn = reloadFn();
-      if (fn && !isEditing()) { try { fn(); } catch (e) {} }
+      // Pass the broadcast's tag through (e.g. 'house-league' vs the generic
+      // 'update') so a page can ignore reloads that aren't actually relevant to it.
+      // Every existing reload function takes no parameters, so this is additive —
+      // only a function that explicitly opts in by reading its first argument changes.
+      if (fn && !isEditing()) { try { fn(event.data); } catch (e) {} }
     };
     // onerror: EventSource retries automatically; nothing to do.
   } catch (e) {}

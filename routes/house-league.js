@@ -27,7 +27,11 @@ const isMgmt = id => ['admin', 'manager'].includes(roleOf(id));
 const guard = (test, msg) => (req, res, next) => test(req.actingStaffId) ? next() : res.status(403).json({ error: msg });
 function reply(res, r) {
   if (r.error) return res.status(r.status || 400).json(r);
-  sse.broadcast('update');
+  // Tagged 'house-league' (not the generic 'update') so a staff member with the
+  // Schedule tab open only re-fetches/re-renders on an actual House League change,
+  // not on every unrelated hub-wide broadcast (check-ins, comms, proshop, etc.) —
+  // root cause of Lily's "total number of players" glitching, Nov 16 2026.
+  sse.broadcast('house-league');
   res.json(r);
 }
 
@@ -158,7 +162,7 @@ publicRouter.post('/:league/sub-request', requireToken, (req, res) => {
   const { weekId, playerId, note } = req.body || {};
   const r = db.addSubRequest(req.params.league, weekId, playerId, note);
   if (r.error) return res.status(r.status || 400).json(r);
-  sse.broadcast('update');
+  sse.broadcast('house-league');
   res.json(r);
 });
 module.exports.publicRouter = publicRouter;

@@ -1348,7 +1348,13 @@
       toast('Restored');
     }
 
-    window.onLiveUpdate = () => {
+    // Only react to actual House League changes (tagged 'house-league' server-side),
+    // not every hub-wide broadcast (check-ins, comms, proshop, etc.) — that was the
+    // root cause of the Schedule tab's "total number of players" glitching: any
+    // unrelated activity elsewhere in the hub was triggering a full grid reload and
+    // re-render here, mid-click, on a night when the hub is otherwise busy.
+    window.onLiveUpdate = (source) => {
+      if (source !== 'house-league') return;
       loadSubRequests();
       loadHouseNotes();
       loadHouseSubs();
