@@ -91,6 +91,22 @@
     .grid-toolbar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;}
     .sess-tabs{display:flex;gap:6px;}
     .sess-tab{padding:7px 14px;border-radius:100px;border:1px solid var(--border2);background:var(--surface);font-family:inherit;font-size:12px;font-weight:700;color:var(--text-2);cursor:pointer;}
+    .wk-tools{display:flex;gap:4px;justify-content:center;margin-top:3px;font-weight:500;}
+    .wk-tool-btn{border:none;background:none;font-size:10px;color:var(--text-3);cursor:pointer;padding:1px 3px;text-decoration:underline;text-underline-offset:2px;}
+    .wk-tool-btn:hover{color:var(--blue);}
+    .wk-tool-btn.danger:hover{color:#dc2626;}
+    .wk-overlay{position:fixed;inset:0;background:rgba(12,23,56,0.45);z-index:300;align-items:center;justify-content:center;padding:16px;}
+    .wk-box{background:#fff;border-radius:14px;padding:20px 22px;width:100%;max-width:360px;box-shadow:0 12px 40px rgba(0,0,0,0.25);}
+    .wk-title{font-size:16px;font-weight:800;color:var(--navy);}
+    .wk-sub{font-size:13px;color:var(--text-2);margin:6px 0 2px;line-height:1.5;}
+    .wk-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+    .wk-confirm-btn{padding:7px 14px;border-radius:9px;border:none;background:var(--navy);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#fff;}
+    .wk-confirm-btn.danger{background:#dc2626;}
+    .ov-cancel-btn{padding:7px 14px;border-radius:9px;border:1px solid var(--border2);background:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--text-2);}
+    .undo-bar{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 10px 10px 18px;border-radius:10px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:14px;z-index:250;box-shadow:0 8px 24px rgba(0,0,0,0.2);}
+    .undo-bar-btn{padding:6px 14px;border-radius:7px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.08);font-family:inherit;font-size:12px;font-weight:700;color:#fff;cursor:pointer;}
+    .undo-bar-btn:hover{background:rgba(255,255,255,0.18);}
+    .undo-bar-x{background:none;border:none;color:rgba(255,255,255,0.5);font-size:15px;cursor:pointer;padding:0 2px;}
     .sess-tab.on{background:var(--navy);border-color:var(--navy);color:#fff;}
     table.grid-table{border-collapse:collapse;width:100%;table-layout:fixed;}
     table.grid-table th,table.grid-table td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:center;font-size:12px;}
@@ -381,6 +397,26 @@
 
   <div id="toast" class="toast"></div>
 
+  <!-- Undo bar — appears after a clear/delete, or on reload if one happened recently -->
+  <div id="undo-bar" class="undo-bar" style="display:none">
+    <span id="undo-bar-text"></span>
+    <button class="undo-bar-btn" type="button" onclick="doUndo()">Undo</button>
+    <button class="undo-bar-x" type="button" title="Dismiss" onclick="hideUndoBar()">✕</button>
+  </div>
+
+  <!-- Clear/delete a week — management only, confirms before either (delete also
+       removes that week's pairings/scores, clear only touches attendance). -->
+  <div class="wk-overlay" id="wk-overlay" style="display:none" onclick="if(event.target===this)closeWeekAction()">
+    <div class="wk-box" role="dialog" aria-modal="true" aria-labelledby="wk-title">
+      <div class="wk-title" id="wk-title"></div>
+      <div class="wk-sub" id="wk-sub"></div>
+      <div class="wk-actions">
+        <button class="ov-cancel-btn" type="button" onclick="closeWeekAction()">Cancel</button>
+        <button class="wk-confirm-btn" id="wk-confirm-btn" type="button" onclick="confirmWeekAction()">Confirm</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/staff-avatar.js"></script>
   <script>
     let me = null, isMgmt = false, league = 'MHL', roster = [], weeks = [], grid = { players: [], weeks: [], attendance: {} }, currentWeekId = null, pairings = [], allPairings = [], houseNotes = [];
@@ -411,6 +447,7 @@
       if (navAv && window.staffAvatar) staffAvatar(navAv, me.id, me.name, me.color || '#2c5c9c');
       isMgmt = me.role === 'admin' || me.role === 'manager';
       if (isMgmt) document.getElementById('nav-settings').style.display = '';
+      if (isMgmt) checkUndoStatus();
       await switchLeague('MHL');
     }
 
@@ -717,7 +754,10 @@
       const active = roster.filter(p => p.active !== false);
       const table = document.getElementById('sched-grid');
       if (!sessionWeeks.length || !active.length) { table.innerHTML = '<tr><td class="empty">Nothing to show yet.</td></tr>'; return; }
-      const head = '<tr><th class="name-th">Player</th>' + sessionWeeks.map(w => `<th>${esc(w.label)}</th>`).join('') + '<th>Total</th></tr>';
+      const weekTh = w => isMgmt
+        ? `<th>${esc(w.label)}<div class="wk-tools"><button class="wk-tool-btn" title="Clear everyone's attendance for this week" onclick="openWeekAction('clear',${w.id})">Clear</button><button class="wk-tool-btn danger" title="Delete this week entirely" onclick="openWeekAction('delete',${w.id})">Delete</button></div></th>`
+        : `<th>${esc(w.label)}</th>`;
+      const head = '<tr><th class="name-th">Player</th>' + sessionWeeks.map(weekTh).join('') + '<th>Total</th></tr>';
       const body = active.map(p => {
         const cells = sessionWeeks.map(w => {
           const status = grid.attendance[w.id + ':' + p.id] || null;
@@ -1242,6 +1282,70 @@
         if (resView === 'standings') { renderStandingsTabs(); renderStandings(); }
       }
       if (id === 'settings') loadSettings();
+    }
+
+    // ── Clear/delete a week (Schedule tab header tools, management only) ──
+    let pendingWeekAction = null;
+    function openWeekAction(action, weekId) {
+      const w = weeks.find(x => x.id === weekId);
+      if (!w) return;
+      pendingWeekAction = { action, weekId };
+      const titleEl = document.getElementById('wk-title'), subEl = document.getElementById('wk-sub'), btnEl = document.getElementById('wk-confirm-btn');
+      if (action === 'delete') {
+        titleEl.textContent = 'Delete week';
+        subEl.textContent = `Permanently delete "${w.label}" (Session ${w.session}) — removes its attendance AND any court pairings/scores entered for it. This can't be undone.`;
+        btnEl.textContent = 'Delete'; btnEl.className = 'wk-confirm-btn danger';
+      } else {
+        titleEl.textContent = 'Clear week attendance';
+        subEl.textContent = `Clear everyone's attendance for "${w.label}" (Session ${w.session}) so it can be redone. Court pairings/scores already entered for this week are not touched.`;
+        btnEl.textContent = 'Clear'; btnEl.className = 'wk-confirm-btn';
+      }
+      document.getElementById('wk-overlay').style.display = 'flex';
+    }
+    function closeWeekAction() { pendingWeekAction = null; document.getElementById('wk-overlay').style.display = 'none'; }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && pendingWeekAction) closeWeekAction(); });
+    async function confirmWeekAction() {
+      const pending = pendingWeekAction;
+      closeWeekAction();
+      if (!pending) return;
+      const label = (weeks.find(w => w.id === pending.weekId) || {}).label || 'this week';
+      const d = pending.action === 'delete'
+        ? await jfetch('/api/house-league/weeks/' + pending.weekId, { method: 'DELETE' })
+        : await jfetch('/api/house-league/' + league + '/weeks/' + pending.weekId + '/attendance', { method: 'DELETE' });
+      if (!d) return;
+      await loadGrid();
+      if (pending.action === 'delete') { await loadAllPairings(); populateWeekSelect(); if (weeks.length) loadWeek(); }
+      renderScheduleTabs(); renderScheduleGrid();
+      toast(pending.action === 'delete' ? 'Week deleted' : 'Attendance cleared');
+      showUndoBar(pending.action === 'delete' ? `Deleted "${label}".` : `Cleared attendance for "${label}".`);
+    }
+
+    // ── Undo bar — one level, ~5 minutes, matches the server-side window ──
+    let undoBarTimer = null;
+    function showUndoBar(text) {
+      document.getElementById('undo-bar-text').textContent = text;
+      document.getElementById('undo-bar').style.display = 'flex';
+      clearTimeout(undoBarTimer);
+      undoBarTimer = setTimeout(hideUndoBar, 30000);
+    }
+    function hideUndoBar() { clearTimeout(undoBarTimer); document.getElementById('undo-bar').style.display = 'none'; }
+    async function checkUndoStatus() {
+      try {
+        const r = await fetch('/api/house-league/undo-status');
+        const status = await r.json();
+        if (status) {
+          const what = status.type === 'delete-week' ? `Deleted "${status.label}".` : `Cleared attendance for "${status.label}".`;
+          showUndoBar(what);
+        }
+      } catch (e) { /* non-blocking */ }
+    }
+    async function doUndo() {
+      hideUndoBar();
+      const d = await jfetch('/api/house-league/undo', { method: 'POST' });
+      if (!d) return;
+      await loadGrid(); await loadAllPairings(); populateWeekSelect(); if (weeks.length) loadWeek();
+      renderScheduleTabs(); renderScheduleGrid();
+      toast('Restored');
     }
 
     window.onLiveUpdate = () => {

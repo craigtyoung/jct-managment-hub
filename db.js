@@ -5473,6 +5473,50 @@ function setHouseAttendance(league, weekId, playerId, status) {
   save();
   return { ok: true, attendance: rec };
 }
+// Bulk-clear every player's attendance for one week in one click (e.g. redoing the
+// lineup after new players join) — leaves the week itself and any court
+// pairings/scores already entered for it untouched. Narrower than deleting the
+// week, which also wipes pairings/scores.
+function clearHouseWeekAttendance(league, weekId, actingStaffId) {
+  weekId = parseInt(weekId);
+  var week = _data.hl_weeks.find(function (w) { return w.id === weekId && w.league === league; });
+  var removed = _data.hl_attendance.filter(function (a) { return a.league === league && a.week_id === weekId; });
+  _data.hl_attendance = _data.hl_attendance.filter(function (a) { return !(a.league === league && a.week_id === weekId); });
+  _data.hl_undo = {
+    type: 'clear-week', league: league, label: week ? week.label : '',
+    week: null, attendance: removed, pairings: [],
+    by: actingStaffId || null, at: now(),
+  };
+  save();
+  return { ok: true, cleared: removed.length };
+}
+
+// Undo window for the house-league clear/delete actions above — one level, most
+// recent action only, expires after a few minutes so a stale undo can't silently
+// restore something from an unrelated later session.
+var HL_UNDO_WINDOW_MS = 5 * 60 * 1000;
+function getHouseUndoStatus() {
+  var u = _data.hl_undo;
+  if (!u || (Date.now() - new Date(u.at).getTime()) > HL_UNDO_WINDOW_MS) return null;
+  return { type: u.type, league: u.league, label: u.label, at: u.at };
+}
+function undoHouseWeekAction() {
+  var u = _data.hl_undo;
+  if (!u || (Date.now() - new Date(u.at).getTime()) > HL_UNDO_WINDOW_MS) return { error: 'Nothing to undo', status: 400 };
+  if (u.type === 'delete-week') {
+    if (!_data.hl_weeks.some(function (w) { return w.id === u.week.id; })) _data.hl_weeks.push(u.week);
+  }
+  u.attendance.forEach(function (a) {
+    if (!_data.hl_attendance.some(function (x) { return x.id === a.id; })) _data.hl_attendance.push(a);
+  });
+  u.pairings.forEach(function (p) {
+    if (!_data.hl_pairings.some(function (x) { return x.id === p.id; })) _data.hl_pairings.push(p);
+  });
+  var restored = { type: u.type, league: u.league, label: u.label };
+  _data.hl_undo = null;
+  save();
+  return { ok: true, restored: restored };
+}
 
 function addHouseWeek(league, data) {
   if (!data.label || !String(data.label).trim()) return { error: 'Label required', status: 400 };
@@ -5483,14 +5527,22 @@ function addHouseWeek(league, data) {
   save();
   return { ok: true, week: w };
 }
-function deleteHouseWeek(id) {
+function deleteHouseWeek(id, actingStaffId) {
   id = parseInt(id);
-  var before = _data.hl_weeks.length;
+  var week = _data.hl_weeks.find(function (w) { return w.id === id; });
+  if (!week) return { ok: false };
+  var removedAttendance = _data.hl_attendance.filter(function (a) { return a.week_id === id; });
+  var removedPairings = _data.hl_pairings.filter(function (p) { return p.week_id === id; });
   _data.hl_weeks = _data.hl_weeks.filter(function (w) { return w.id !== id; });
   _data.hl_attendance = _data.hl_attendance.filter(function (a) { return a.week_id !== id; });
   _data.hl_pairings = _data.hl_pairings.filter(function (p) { return p.week_id !== id; });
+  _data.hl_undo = {
+    type: 'delete-week', league: week.league, label: week.label,
+    week: week, attendance: removedAttendance, pairings: removedPairings,
+    by: actingStaffId || null, at: now(),
+  };
   save();
-  return { ok: _data.hl_weeks.length < before };
+  return { ok: true };
 }
 
 function getHousePairings(league, weekId) {
@@ -5699,6 +5751,9 @@ module.exports = {
   updateHousePlayer,
   deleteHousePlayer,
   setHouseAttendance,
+  clearHouseWeekAttendance,
+  getHouseUndoStatus,
+  undoHouseWeekAction,
   clearHouseAttendance,
   addHouseWeek,
   deleteHouseWeek,

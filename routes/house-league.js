@@ -43,7 +43,13 @@ router.put('/players/:id', (req, res) => reply(res, db.updateHousePlayer(req.par
 router.delete('/players/:id', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.deleteHousePlayer(req.params.id)));
 
 router.post('/:league/weeks', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.addHouseWeek(req.params.league, req.body || {})));
-router.delete('/weeks/:id', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.deleteHouseWeek(req.params.id)));
+router.delete('/weeks/:id', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.deleteHouseWeek(req.params.id, req.actingStaffId)));
+
+// One-level, time-boxed undo for the clear/delete actions below — any desk role can
+// check status, only management can trigger the restore (mirrors the gate on the
+// actions themselves).
+router.get('/undo-status', (req, res) => res.json(db.getHouseUndoStatus()));
+router.post('/undo', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.undoHouseWeekAction()));
 
 router.put('/:league/attendance', (req, res) => {
   const { weekId, playerId, status } = req.body || {};
@@ -52,6 +58,12 @@ router.put('/:league/attendance', (req, res) => {
 router.delete('/:league/attendance', (req, res) => {
   const { weekId, playerId } = req.body || {};
   reply(res, db.clearHouseAttendance(req.params.league, weekId, playerId));
+});
+
+// Bulk-clear every player's attendance for one week (management only — same gate as
+// delete week below, since it wipes data in one shot rather than a single cell).
+router.delete('/:league/weeks/:weekId/attendance', guard(isMgmt, 'Management only'), (req, res) => {
+  reply(res, db.clearHouseWeekAttendance(req.params.league, req.params.weekId, req.actingStaffId));
 });
 
 router.get('/:league/pairings', (req, res) => {
