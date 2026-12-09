@@ -131,6 +131,8 @@
       border-bottom: 1px solid var(--border-nav);
       flex-shrink: 0;
     }
+    .sidenav-brand-row { display: flex; align-items: center; gap: 10px; }
+    .sidenav-brand-mark { width: 30px; height: 30px; object-fit: contain; flex-shrink: 0; filter: brightness(0) invert(1) opacity(0.85); }
     .sidenav-brand-name {
       font-family: var(--font-display);
       font-size: 1rem; font-weight: 600;
@@ -249,11 +251,13 @@
     .assistant-btn {
       display: inline-flex; align-items: center; gap: 7px;
       background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 100px; padding: 5px 11px 5px 10px; cursor: default;
+      border-radius: 100px; padding: 5px 11px 5px 10px; cursor: pointer;
       color: var(--text-2); font-family: var(--font-body); font-size: 12px; font-weight: 500;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
     }
+    .assistant-btn:hover { border-color: rgba(44,92,156,0.35); color: var(--text); background: var(--navy-hover); }
     .assistant-btn svg { width: 15px; height: 15px; color: var(--blue); }
-    .assistant-soon { font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: rgba(143,160,184,0.16); color: var(--text-3); padding: 1px 6px; border-radius: 100px; }
+    @media (max-width: 560px) { .assistant-btn span { display: none; } }
     .status-dot {
       width: 7px; height: 7px; border-radius: 50%;
       background: #10b981;
@@ -279,7 +283,7 @@
       display: flex; align-items: center; gap: 36px;
       margin-bottom: 28px;
       padding: 44px 44px;
-      background: linear-gradient(135deg, #ffffff 0%, #f5f8fd 55%, #eaf1fb 100%);
+      background: linear-gradient(135deg, #ffffff 0%, #eaf1fb 55%, #b1c9fb 100%);
       border: 1px solid var(--border);
       border-radius: 24px;
     }
@@ -294,14 +298,9 @@
       box-shadow: 0 3px 12px rgba(12,23,56,0.12);
     }
     .hero-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .hero-jct-mark { display: none; } /* shown only on the condensed mobile header — see media query below */
-    .hero-logo {
-      width: 210px; flex-shrink: 0;
-      opacity: 0.95;
-    }
-    .hero-divider {
-      width: 1px; height: 92px; flex-shrink: 0;
-      background: var(--border);
+    .hero-logo-mark {
+      width: 36px; opacity: 0.8;
+      margin-bottom: 14px;
     }
     .hero-text { flex: 1; }
     .page-greeting {
@@ -313,7 +312,7 @@
     .page-sub { font-size: 13px; color: var(--text-2); }
 
     /* ─────────────────────────────────────────────
-       STAT CARDS — coming soon state
+       STAT CARDS
     ───────────────────────────────────────────── */
     .stats-grid {
       display: grid;
@@ -323,11 +322,11 @@
     }
     .stat-card {
       background: var(--surface);
-      border: 1px dashed rgba(12,23,56,0.12);
+      border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px 18px;
-      opacity: 0.55;
       position: relative;
+      overflow: hidden;
     }
     .stat-label {
       font-size: 9px; font-weight: 700;
@@ -336,24 +335,19 @@
     }
     .stat-value {
       font-size: 1.4rem; font-weight: 600;
-      color: var(--text-3); line-height: 1;
+      color: var(--text); line-height: 1;
     }
     .stat-value span { font-size: 0.9rem; font-weight: 400; color: var(--text-3); }
-    .stat-sub { font-size: 11px; color: var(--text-3); margin-top: 5px; }
+    .stat-sub { font-size: 11px; color: var(--text-2); margin-top: 5px; }
     .stat-soon-badge {
       position: absolute; top: 10px; right: 10px;
       font-size: 8px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase;
       background: rgba(143,160,184,0.14); color: var(--text-3);
       padding: 2px 7px; border-radius: 100px;
     }
-    /* Live stat cards */
-    .stat-card.live {
-      opacity: 1;
-      border: 1px solid var(--border);
-      background: var(--surface);
-    }
-    .stat-card.live .stat-value { color: var(--text); }
-    .stat-card.live .stat-sub   { color: var(--text-2); }
+    /* Not-yet-built stat cards — the rare exception now, not the default */
+    .stat-card.soon { border-style: dashed; opacity: 0.55; }
+    .stat-card.soon .stat-value, .stat-card.soon .stat-sub { color: var(--text-3); }
     .stat-live-dot {
       position: absolute; top: 12px; right: 12px;
       width: 6px; height: 6px; border-radius: 50%;
@@ -362,12 +356,14 @@
     .stat-value.accent-green { color: #10b981; }
     .stat-value.accent-amber { color: #d97706; }
     .stat-value.accent-blue  { color: var(--blue); }
-    .stat-card { overflow: hidden; }
     .stat-ico-bg {
       position: absolute; right: -8px; bottom: -14px;
-      color: var(--text-3); opacity: 0.07; pointer-events: none;
+      color: var(--text-3); opacity: 0.09; pointer-events: none;
     }
     .stat-ico-bg svg { width: 68px; height: 68px; }
+    .stat-ico-bg.accent-green { color: #10b981; }
+    .stat-ico-bg.accent-amber { color: #d97706; }
+    .stat-ico-bg.accent-blue  { color: var(--blue); }
 
     /* ─────────────────────────────────────────────
        LATEST NOTES PANEL (view-only → comms log)
@@ -601,14 +597,12 @@
       .main { padding: 20px 16px 92px; }
       .topstrip { padding: 12px 16px; }
       .tile-grid { grid-template-columns: 1fr; }
-      /* Condensed hero: avatar inline with a smaller greeting, big logo hidden */
+      /* Condensed hero: avatar inline with a smaller greeting, in-hero logo hidden
+         — the shared .jct-mhead bar injected by topnav.js already shows a JCT mark
+         top-left on every page, so this in-hero one would be a duplicate. */
       .page-hero { flex-direction: row; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 20px; }
-      .hero-logo { display: none; }
-      .hero-divider { display: none; }
+      .hero-logo-mark { display: none; }
       .hero-avatar { width: 44px; height: 44px; order: -1; }
-      /* hero-jct-mark stays hidden on mobile (base rule) — the shared .jct-mhead
-         bar injected by topnav.js already shows a JCT mark top-left on every page,
-         so this in-page one next to the greeting/avatar was a duplicate. */
       .hero-text { flex: 1; min-width: 0; }
       .page-greeting { font-size: 1.2rem; margin-bottom: 2px; }
       .page-sub { font-size: 12px; }
@@ -717,14 +711,10 @@
        the boxes" misalignment on the admin-as-pro view. */
     body.pro-mode.can-self-checkin .page-hero { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: none; }
     body.pro-mode.can-self-checkin .qci-card { margin-top: -1px; border-top-left-radius: 0; border-top-right-radius: 0; border-top: none; box-shadow: none; }
-    /* Rebalance the hero on MOBILE pro view: avatar + greeting lead on the left,
-       small JCT mark moves to the right edge (it leads on the left by default via
-       order:-2 in the mobile block below). Order only — no display changes, so
-       desktop keeps the normal wide logo and the office view is untouched. */
+    /* Rebalance the hero on MOBILE pro view: avatar leads, then greeting text. */
     @media (max-width: 768px) {
       body.pro-mode .hero-avatar   { order: 1; }
       body.pro-mode .hero-text     { order: 2; }
-      body.pro-mode .hero-jct-mark { order: 3; }
     }
     /* Quick-action tiles (Sub/Coverage, Schedule Change) were dominating the
        screen above the real headline feature — shrink to a compact 2-up row on
@@ -946,19 +936,6 @@
       .notif-prompt-body { flex-basis: 70%; }
       .notif-prompt-actions { margin-left: auto; }
     }
-    .assistant-slim {
-      display: flex; width: 100%; align-items: center; gap: 10px;
-      margin: 0 0 26px; padding: 11px 16px 11px 13px;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-      cursor: pointer; font-family: var(--font-body); font-size: 13.5px; font-weight: 500; color: var(--text-2);
-      box-shadow: 0 1px 3px rgba(12,23,56,0.05); transition: border-color 0.15s, color 0.15s, box-shadow 0.15s;
-    }
-    .assistant-slim:hover { border-color: rgba(44,92,156,0.4); color: var(--text); box-shadow: 0 3px 12px rgba(12,23,56,0.09); }
-    .assistant-slim .as-ico { width: 24px; height: 24px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: rgba(44,92,156,0.10); flex-shrink: 0; }
-    .assistant-slim .as-ico svg { width: 14px; height: 14px; color: var(--blue); }
-    .assistant-slim strong { font-weight: 600; color: var(--text); }
-    .assistant-slim .as-hint { color: var(--text-3); font-weight: 400; }
-    @media (max-width: 560px) { .assistant-slim .as-hint { display: none; } }
     /* Small avatars under a stat (e.g. who's On Shift Now) */
     .stat-av { display: flex; gap: 5px; margin-top: 9px; }
     .stat-av .sa { width: 26px; height: 26px; border-radius: 50%; overflow: hidden; flex-shrink: 0; }
@@ -968,6 +945,7 @@
     ───────────────────────────────────────────── */
     body.nav-light .sidenav { background: #ffffff; border-right: 1px solid var(--border); }
     body.nav-light .sidenav-brand { border-bottom: 1px solid var(--border); }
+    body.nav-light .sidenav-brand-mark { filter: none; opacity: 0.9; }
     body.nav-light .sidenav-brand-name { color: var(--text); }
     body.nav-light .sidenav-brand-tag { color: var(--text-3); }
     body.nav-light .brand-pro-pill { background: rgba(47,158,95,0.12); color: #2f9e5f; }
@@ -1084,8 +1062,13 @@
   ══════════════════════════════════════════ -->
   <nav class="sidenav">
     <div class="sidenav-brand">
-      <div class="sidenav-brand-name">Joshua Creek</div>
-      <div class="sidenav-brand-tag">Staff Hub</div>
+      <div class="sidenav-brand-row">
+        <img src="/jct-logo.png" class="sidenav-brand-mark" alt="" />
+        <div>
+          <div class="sidenav-brand-name">Joshua Creek</div>
+          <div class="sidenav-brand-tag">Staff Hub</div>
+        </div>
+      </div>
       <span class="brand-pro-pill pro-only">🎾 Pro Mode</span>
     </div>
 
@@ -1335,6 +1318,10 @@
       <div class="ts-date"  id="dateline">—</div>
     </div>
     <div class="ts-right">
+      <button type="button" class="assistant-btn pro-hide" onclick="window.jctChat && window.jctChat.open()" title="Ask the Assistant — who's on, latest notes, anything">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/></svg>
+        <span>Assistant</span>
+      </button>
       <div id="mode-toggle" class="mode-toggle" style="display:none">
         <button id="mode-office" onclick="setMode('admin')">Office</button>
         <button id="mode-pro" onclick="setMode('pro')">Pro</button>
@@ -1354,10 +1341,8 @@
 
     <!-- ── Hero Header ──────────────────────── -->
     <div class="page-hero">
-      <img src="/jct-logo.png" class="hero-logo" alt="Joshua Creek Tennis" />
-      <div class="hero-jct-mark" aria-hidden="true">JCT</div>
-      <div class="hero-divider"></div>
       <div class="hero-text">
+        <img src="/jct-logo.png" class="hero-logo-mark" alt="Joshua Creek Tennis" />
         <h1 class="page-greeting" id="greeting">Good day.</h1>
         <p class="page-sub" id="subheading">What do you need today?</p>
       </div>
@@ -1376,13 +1361,6 @@
         <button type="button" class="notif-prompt-x" onclick="dismissNotifPrompt()" aria-label="Dismiss">&times;</button>
       </div>
     </div>
-
-    <!-- ── Assistant (opens the AI chat) ──────── -->
-    <button type="button" class="assistant-slim pro-hide" onclick="window.jctChat && window.jctChat.open()">
-      <span class="as-ico"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/></svg></span>
-      <strong>Ask the Assistant</strong>
-      <span class="as-hint">— who's on, latest notes, anything</span>
-    </button>
 
     <!-- Bubble Monitoring + Reach the Team relocated: Bubble → admin duo (below);
          Reach the Team → shared block after the views (below the footer content). -->
@@ -1460,7 +1438,7 @@
       </div>
       <div class="stat-card live">
         <span class="stat-live-dot"></span>
-        <div class="stat-ico-bg"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <div class="stat-ico-bg accent-blue"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
         <div class="stat-label">Next on Court</div>
         <div class="stat-value" id="sc-next-val">—</div>
         <div class="stat-sub" id="sc-next-sub">Loading…</div>
@@ -1473,14 +1451,14 @@
       </div>
       <a href="/checkins.html" class="stat-card live checkin-only" id="sc-checkin-card" style="text-decoration:none;color:inherit;display:block">
         <span class="stat-live-dot"></span>
-        <div class="stat-ico-bg"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><polyline points="16 11 18 13 22 9" style="stroke:#16a34a;stroke-width:1.8"/></svg></div>
+        <div class="stat-ico-bg accent-green"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><polyline points="16 11 18 13 22 9" style="stroke:#16a34a;stroke-width:1.8"/></svg></div>
         <div class="stat-label">Members In Today</div>
         <div class="stat-value" id="sc-checkin-val">—</div>
         <div class="stat-sub" id="sc-checkin-sub">Loading…</div>
       </a>
       <a href="/waitlist.html" class="stat-card live" id="sc-waitlist-card" style="text-decoration:none;color:inherit;display:block">
         <span class="stat-live-dot"></span>
-        <div class="stat-ico-bg"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></div>
+        <div class="stat-ico-bg accent-amber"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg></div>
         <div class="stat-label">Waitlist Needing Fill<span id="sc-waitlist-new" style="display:none;font-size:9px;font-weight:700;color:#fff;background:var(--blue);padding:1px 6px;border-radius:100px;margin-left:6px;letter-spacing:0;text-transform:none;vertical-align:middle">NEW</span></div>
         <div class="stat-value" id="sc-waitlist-val">—</div>
         <div class="stat-sub" id="sc-waitlist-sub">Loading…</div>
