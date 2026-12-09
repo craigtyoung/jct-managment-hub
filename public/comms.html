@@ -1023,6 +1023,14 @@
   }
 
   // ── Load all messages (up to 200 for date filtering client-side) ───────────
+  // True while any reply box has text the user hasn't submitted yet — renderFeed()
+  // fully rebuilds the feed's HTML (reply boxes included), so refreshing out from
+  // under someone mid-reply silently erases what they were typing.
+  function hasUnsavedReplyDraft() {
+    return Array.from(document.querySelectorAll('#feed textarea[id^="reply-txt-"]'))
+      .some(ta => ta.value.trim());
+  }
+
   async function loadAll() {
     // Snapshot reply counts before refetching so a live-arriving reply can be
     // announced with a toast — push notifications cover the case where this tab
@@ -1049,6 +1057,13 @@
       }
     } catch (e) {}
     messages = merged;
+    if (hasUnsavedReplyDraft()) {
+      // Skip the destructive rebuild this cycle; the next loadAll() (this reply's own
+      // submit, another SSE event, or the 30s fallback poll) picks up the fresh data.
+      updateBadges();
+      updateStaffUnreadCounts();
+      return;
+    }
     renderFeed();
     updateBadges();
     updateStaffUnreadCounts();
@@ -1572,6 +1587,7 @@
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({content, parentReplyId})
     });
+    if (ta) ta.value = ''; // clear first so the just-sent reply doesn't look like an unsaved draft and block its own refresh
     await loadAll();
   }
 
@@ -1955,9 +1971,15 @@
     }
   });
 
-  // SSE: reload messages instantly whenever any client posts, replies, or deletes
+  // SSE: reload messages instantly whenever any client posts, replies, or deletes.
+  // messages.js tags its own broadcasts 'update' -- every other feature in the hub
+  // (house-league, cash-update, checkin-update, staff-pay, checklist-update, etc.)
+  // broadcasts on the same shared channel, and this used to react to ALL of them
+  // unconditionally, reloading the whole feed (and wiping an in-progress reply) on
+  // totally unrelated activity anywhere in the club. Filtering to 'update' only
+  // matches the convention every other page in this app already follows.
   const evtSource = new EventSource('/api/events');
-  evtSource.onmessage = () => loadAll();
+  evtSource.onmessage = (e) => { if (e.data === 'update') loadAll(); };
   // If the connection drops (e.g. server restart), the browser retries automatically.
   // Fall back to a slow poll only if SSE stays broken for an extended period.
   let sseOk = true;
