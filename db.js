@@ -5181,7 +5181,7 @@ function deleteLessonInquiry(id) {
 // public view (no staff login) serves players — see routes/house-league.js.
 const HL_LEAGUES = ['MHL', 'WHL'];
 
-['hl_players', 'hl_weeks', 'hl_attendance', 'hl_pairings', 'hl_sub_requests', 'hl_notes', 'hl_subs'].forEach(function (t) {
+['hl_players', 'hl_weeks', 'hl_attendance', 'hl_away_dates', 'hl_pairings', 'hl_sub_requests', 'hl_notes', 'hl_subs'].forEach(function (t) {
   if (!Array.isArray(_data[t])) { _data._seq[t] = 0; _data[t] = []; save(); }
 });
 if (!_data.hl_settings) { _data.hl_settings = { publicPasswordHash: null, publicTokens: [] }; save(); }
@@ -5332,6 +5332,23 @@ if (!_data._migrations.houseLeaguePairingsImport2026) {
   save();
 }
 
+// One-time split: away marks ('na' status) used to live in hl_attendance alongside
+// real lineup rows ('in'/'bye'), which meant the week-level "Clear lineup" action
+// (meant only to wipe the lineup for a redo) also silently destroyed players' away
+// marks — the bug Lily hit Dec 7/9 2026. Away marks are now their own independent,
+// per-player-per-week record (hl_away_dates), so neither Clear lineup nor anything
+// else touching hl_attendance can eat them again. Idempotent via the migration flag.
+if (!_data._migrations.houseLeagueAwayDatesSplit) {
+  var naRows = _data.hl_attendance.filter(function (a) { return a.status === 'na'; });
+  naRows.forEach(function (a) {
+    _data.hl_away_dates.push({ id: nextId('hl_away_dates'), league: a.league, week_id: a.week_id, player_id: a.player_id, note: '', created_at: now() });
+  });
+  _data.hl_attendance = _data.hl_attendance.filter(function (a) { return a.status !== 'na'; });
+  console.log('House League away-dates split:', naRows.length, 'NA marks migrated out of attendance.');
+  _data._migrations.houseLeagueAwayDatesSplit = true;
+  save();
+}
+
 // ─── Thursday court assignments (2026-09-24, from Craig reading the season sheet) ───
 // The 26/27 import landed programs and times correctly but only ever one court
 // each ("verify court & pro" on every row). This fills in the real court spreads
@@ -5431,6 +5448,10 @@ function getHouseLeagueGrid(league) {
   var map = {};
   _data.hl_attendance.filter(function (a) { return a.league === league; })
     .forEach(function (a) { map[a.week_id + ':' + a.player_id] = a.status; });
+  // Away marks are a separate store (see hl_away_dates split above) but still render
+  // as 'na' in the same grid map — the schedule grid's shape doesn't change.
+  _data.hl_away_dates.filter(function (a) { return a.league === league; })
+    .forEach(function (a) { map[a.week_id + ':' + a.player_id] = 'na'; });
   return { players: players, weeks: weeks, attendance: map };
 }
 
@@ -5461,22 +5482,39 @@ function clearHouseAttendance(league, weekId, playerId) {
   _data.hl_attendance = _data.hl_attendance.filter(function (a) {
     return !(a.league === league && a.week_id === weekId && a.player_id === playerId);
   });
+  _data.hl_away_dates = _data.hl_away_dates.filter(function (a) {
+    return !(a.league === league && a.week_id === weekId && a.player_id === playerId);
+  });
   save();
   return { ok: true };
 }
 function setHouseAttendance(league, weekId, playerId, status) {
   weekId = parseInt(weekId); playerId = parseInt(playerId);
   if (['in', 'bye', 'na'].indexOf(status) === -1) return { error: 'Invalid status', status: 400 };
+  if (status === 'na') {
+    // Away marks go to hl_away_dates, not hl_attendance — independent of the week's
+    // lineup, so clearing/rebuilding the lineup never touches them (see below).
+    _data.hl_attendance = _data.hl_attendance.filter(function (a) {
+      return !(a.league === league && a.week_id === weekId && a.player_id === playerId);
+    });
+    var away = _data.hl_away_dates.find(function (a) { return a.league === league && a.week_id === weekId && a.player_id === playerId; });
+    if (!away) { away = { id: nextId('hl_away_dates'), league: league, week_id: weekId, player_id: playerId, note: '', created_at: now() }; _data.hl_away_dates.push(away); }
+    save();
+    return { ok: true, attendance: { league: league, week_id: weekId, player_id: playerId, status: 'na' } };
+  }
+  _data.hl_away_dates = _data.hl_away_dates.filter(function (a) {
+    return !(a.league === league && a.week_id === weekId && a.player_id === playerId);
+  });
   var rec = _data.hl_attendance.find(function (a) { return a.league === league && a.week_id === weekId && a.player_id === playerId; });
   if (rec) rec.status = status;
   else { rec = { id: nextId('hl_attendance'), league: league, week_id: weekId, player_id: playerId, status: status }; _data.hl_attendance.push(rec); }
   save();
   return { ok: true, attendance: rec };
 }
-// Bulk-clear every player's attendance for one week in one click (e.g. redoing the
-// lineup after new players join) — leaves the week itself and any court
-// pairings/scores already entered for it untouched. Narrower than deleting the
-// week, which also wipes pairings/scores.
+// Bulk-clear every player's PLAY/BYE lineup for one week in one click (e.g. redoing
+// the lineup after new players join) — leaves the week itself, any court
+// pairings/scores already entered for it, AND away marks (hl_away_dates, a separate
+// store) untouched. Narrower than deleting the week, which wipes everything.
 function clearHouseWeekAttendance(league, weekId, actingStaffId) {
   weekId = parseInt(weekId);
   var week = _data.hl_weeks.find(function (w) { return w.id === weekId && w.league === league; });
@@ -5509,6 +5547,9 @@ function undoHouseWeekAction() {
   u.attendance.forEach(function (a) {
     if (!_data.hl_attendance.some(function (x) { return x.id === a.id; })) _data.hl_attendance.push(a);
   });
+  (u.awayDates || []).forEach(function (a) {
+    if (!_data.hl_away_dates.some(function (x) { return x.id === a.id; })) _data.hl_away_dates.push(a);
+  });
   u.pairings.forEach(function (p) {
     if (!_data.hl_pairings.some(function (x) { return x.id === p.id; })) _data.hl_pairings.push(p);
   });
@@ -5532,13 +5573,15 @@ function deleteHouseWeek(id, actingStaffId) {
   var week = _data.hl_weeks.find(function (w) { return w.id === id; });
   if (!week) return { ok: false };
   var removedAttendance = _data.hl_attendance.filter(function (a) { return a.week_id === id; });
+  var removedAwayDates = _data.hl_away_dates.filter(function (a) { return a.week_id === id; });
   var removedPairings = _data.hl_pairings.filter(function (p) { return p.week_id === id; });
   _data.hl_weeks = _data.hl_weeks.filter(function (w) { return w.id !== id; });
   _data.hl_attendance = _data.hl_attendance.filter(function (a) { return a.week_id !== id; });
+  _data.hl_away_dates = _data.hl_away_dates.filter(function (a) { return a.week_id !== id; });
   _data.hl_pairings = _data.hl_pairings.filter(function (p) { return p.week_id !== id; });
   _data.hl_undo = {
     type: 'delete-week', league: week.league, label: week.label,
-    week: week, attendance: removedAttendance, pairings: removedPairings,
+    week: week, attendance: removedAttendance, awayDates: removedAwayDates, pairings: removedPairings,
     by: actingStaffId || null, at: now(),
   };
   save();

@@ -91,10 +91,13 @@
     .grid-toolbar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;}
     .sess-tabs{display:flex;gap:6px;}
     .sess-tab{padding:7px 14px;border-radius:100px;border:1px solid var(--border2);background:var(--surface);font-family:inherit;font-size:12px;font-weight:700;color:var(--text-2);cursor:pointer;}
-    .wk-tools{display:flex;gap:4px;justify-content:center;margin-top:3px;font-weight:500;}
-    .wk-tool-btn{border:none;background:none;font-size:10px;color:var(--text-3);cursor:pointer;padding:1px 3px;text-decoration:underline;text-underline-offset:2px;}
-    .wk-tool-btn:hover{color:var(--blue);}
-    .wk-tool-btn.danger:hover{color:#dc2626;}
+    .wk-tools{position:relative;display:flex;justify-content:center;margin-top:3px;}
+    .wk-menu-btn{border:none;background:none;font-size:13px;line-height:1;color:var(--text-3);cursor:pointer;padding:2px 7px;border-radius:6px;font-weight:700;letter-spacing:1px;}
+    .wk-menu-btn:hover{background:var(--navy-hover);color:var(--blue);}
+    .wk-menu{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;background:var(--surface);border:1px solid var(--border2);border-radius:9px;box-shadow:0 6px 18px rgba(12,23,56,0.14);padding:4px;z-index:40;min-width:132px;}
+    .wk-menu button{display:block;width:100%;text-align:left;border:none;background:none;font-family:inherit;font-size:12px;font-weight:600;color:var(--text-2);cursor:pointer;padding:7px 9px;border-radius:6px;white-space:nowrap;}
+    .wk-menu button:hover{background:var(--navy-hover);color:var(--text);}
+    .wk-menu button.danger:hover{background:rgba(220,38,38,0.08);color:#dc2626;}
     .wk-overlay{position:fixed;inset:0;background:rgba(12,23,56,0.45);z-index:300;align-items:center;justify-content:center;padding:16px;}
     .wk-box{background:#fff;border-radius:14px;padding:20px 22px;width:100%;max-width:360px;box-shadow:0 12px 40px rgba(0,0,0,0.25);}
     .wk-title{font-size:16px;font-weight:800;color:var(--navy);}
@@ -571,7 +574,7 @@
           <td><input value="${esc(s.phone)}" onchange="editHouseSub(${s.id},'phone',this.value)"></td>
           <td><input value="${esc(s.email)}" onchange="editHouseSub(${s.id},'email',this.value)"></td>
           <td><input value="${esc(s.notes)}" onchange="editHouseSub(${s.id},'notes',this.value)"></td>
-          <td><button class="btn-ghost danger" onclick="deleteHouseSub(${s.id})">Remove</button></td>
+          <td>${isMgmt ? `<button class="btn-ghost danger" onclick="deleteHouseSub(${s.id})">Remove</button>` : ''}</td>
         </tr>`).join('');
     }
     async function addHouseSub(){
@@ -755,7 +758,13 @@
       const table = document.getElementById('sched-grid');
       if (!sessionWeeks.length || !active.length) { table.innerHTML = '<tr><td class="empty">Nothing to show yet.</td></tr>'; return; }
       const weekTh = w => isMgmt
-        ? `<th>${esc(w.label)}<div class="wk-tools"><button class="wk-tool-btn" title="Clear everyone's attendance for this week" onclick="openWeekAction('clear',${w.id})">Clear</button><button class="wk-tool-btn danger" title="Delete this week entirely" onclick="openWeekAction('delete',${w.id})">Delete</button></div></th>`
+        ? `<th>${esc(w.label)}<div class="wk-tools">
+             <button class="wk-menu-btn" title="Week actions" onclick="toggleWeekMenu(event,${w.id})">&#8942;</button>
+             <div class="wk-menu" id="wk-menu-${w.id}" style="display:none">
+               <button onclick="closeWeekMenus();openWeekAction('clear',${w.id})">Clear lineup</button>
+               <button class="danger" onclick="closeWeekMenus();openWeekAction('delete',${w.id})">Delete week</button>
+             </div>
+           </div></th>`
         : `<th>${esc(w.label)}</th>`;
       const head = '<tr><th class="name-th">Player</th>' + sessionWeeks.map(weekTh).join('') + '<th>Total</th></tr>';
       const body = active.map(p => {
@@ -1284,6 +1293,17 @@
       if (id === 'settings') loadSettings();
     }
 
+    // ── Week actions menu (⋮ button in each Schedule-tab column header) ──
+    function closeWeekMenus(){ document.querySelectorAll('.wk-menu').forEach(m => m.style.display = 'none'); }
+    function toggleWeekMenu(event, weekId){
+      event.stopPropagation();
+      const menu = document.getElementById('wk-menu-' + weekId);
+      const wasOpen = menu && menu.style.display !== 'none';
+      closeWeekMenus();
+      if (menu) menu.style.display = wasOpen ? 'none' : 'block';
+    }
+    document.addEventListener('click', () => closeWeekMenus());
+
     // ── Clear/delete a week (Schedule tab header tools, management only) ──
     let pendingWeekAction = null;
     function openWeekAction(action, weekId) {
@@ -1293,11 +1313,11 @@
       const titleEl = document.getElementById('wk-title'), subEl = document.getElementById('wk-sub'), btnEl = document.getElementById('wk-confirm-btn');
       if (action === 'delete') {
         titleEl.textContent = 'Delete week';
-        subEl.textContent = `Permanently delete "${w.label}" (Session ${w.session}) — removes its attendance AND any court pairings/scores entered for it. This can't be undone.`;
+        subEl.textContent = `Permanently delete "${w.label}" (Session ${w.session}) — removes its attendance, away marks, AND any court pairings/scores entered for it. This can't be undone.`;
         btnEl.textContent = 'Delete'; btnEl.className = 'wk-confirm-btn danger';
       } else {
-        titleEl.textContent = 'Clear week attendance';
-        subEl.textContent = `Clear everyone's attendance for "${w.label}" (Session ${w.session}) so it can be redone. Court pairings/scores already entered for this week are not touched.`;
+        titleEl.textContent = 'Clear lineup';
+        subEl.textContent = `Clear everyone's PLAY/BYE status for "${w.label}" (Session ${w.session}) so the lineup can be redone. Away marks and any court pairings/scores already entered for this week are not touched.`;
         btnEl.textContent = 'Clear'; btnEl.className = 'wk-confirm-btn';
       }
       document.getElementById('wk-overlay').style.display = 'flex';
@@ -1316,8 +1336,8 @@
       await loadGrid();
       if (pending.action === 'delete') { await loadAllPairings(); populateWeekSelect(); if (weeks.length) loadWeek(); }
       renderScheduleTabs(); renderScheduleGrid();
-      toast(pending.action === 'delete' ? 'Week deleted' : 'Attendance cleared');
-      showUndoBar(pending.action === 'delete' ? `Deleted "${label}".` : `Cleared attendance for "${label}".`);
+      toast(pending.action === 'delete' ? 'Week deleted' : 'Lineup cleared');
+      showUndoBar(pending.action === 'delete' ? `Deleted "${label}".` : `Cleared lineup for "${label}" (away marks kept).`);
     }
 
     // ── Undo bar — one level, ~5 minutes, matches the server-side window ──
