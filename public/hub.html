@@ -280,9 +280,10 @@
        HERO HEADER
     ───────────────────────────────────────────── */
     .page-hero {
-      display: flex; align-items: center; gap: 36px;
+      position: relative;
+      overflow: hidden;
       margin-bottom: 28px;
-      padding: 44px 44px;
+      padding: 40px 44px;
       background: linear-gradient(135deg, #ffffff 0%, #eaf1fb 55%, #b1c9fb 100%);
       border: 1px solid var(--border);
       border-radius: 24px;
@@ -290,6 +291,25 @@
     body.pro-mode .page-hero {
       background: linear-gradient(135deg, #ffffff 0%, #f2faf5 55%, #e7f5ed 100%);
     }
+    /* Faint court-from-the-baseline motif, well behind the content (z-index on a
+       negative value so it sits behind the hero's own normal-flow children, not
+       just visually low-opacity) — texture for the big empty gradient, nothing
+       that competes with the greeting. */
+    .hero-court-art {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: -1;
+      color: var(--navy);
+      opacity: 0.05;
+      pointer-events: none;
+    }
+    .hero-court-art path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+    .hero-court-art .hero-court-net { stroke-width: 1.1; }
+    .hero-logo-mark {
+      width: 130px;
+      margin-bottom: 20px;
+      display: block;
+    }
+    .hero-main { display: flex; align-items: center; gap: 16px; }
     .hero-avatar {
       width: 60px; height: 60px; border-radius: 50%; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
@@ -298,10 +318,6 @@
       box-shadow: 0 3px 12px rgba(12,23,56,0.12);
     }
     .hero-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .hero-logo-mark {
-      width: 130px;
-      margin-bottom: 16px;
-    }
     .hero-text { flex: 1; }
     .page-greeting {
       font-family: var(--font-display);
@@ -597,12 +613,12 @@
       .main { padding: 20px 16px 92px; }
       .topstrip { padding: 12px 16px; }
       .tile-grid { grid-template-columns: 1fr; }
-      /* Condensed hero: avatar inline with a smaller greeting, in-hero logo hidden
-         — the shared .jct-mhead bar injected by topnav.js already shows a JCT mark
-         top-left on every page, so this in-hero one would be a duplicate. */
-      .page-hero { flex-direction: row; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 20px; }
-      .hero-logo-mark { display: none; }
-      .hero-avatar { width: 44px; height: 44px; order: -1; }
+      /* Condensed hero: just the avatar + greeting row, in-hero logo and court art
+         hidden — the shared .jct-mhead bar injected by topnav.js already shows a
+         JCT mark top-left on every page, so the in-hero logo would be a duplicate. */
+      .page-hero { padding: 14px 16px; margin-bottom: 20px; }
+      .hero-logo-mark, .hero-court-art { display: none; }
+      .hero-avatar { width: 44px; height: 44px; }
       .hero-text { flex: 1; min-width: 0; }
       .page-greeting { font-size: 1.2rem; margin-bottom: 2px; }
       .page-sub { font-size: 12px; }
@@ -711,11 +727,6 @@
        the boxes" misalignment on the admin-as-pro view. */
     body.pro-mode.can-self-checkin .page-hero { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: none; }
     body.pro-mode.can-self-checkin .qci-card { margin-top: -1px; border-top-left-radius: 0; border-top-right-radius: 0; border-top: none; box-shadow: none; }
-    /* Rebalance the hero on MOBILE pro view: avatar leads, then greeting text. */
-    @media (max-width: 768px) {
-      body.pro-mode .hero-avatar   { order: 1; }
-      body.pro-mode .hero-text     { order: 2; }
-    }
     /* Quick-action tiles (Sub/Coverage, Schedule Change) were dominating the
        screen above the real headline feature — shrink to a compact 2-up row on
        mobile pro view so Quick Check-In reads as the primary function again. */
@@ -1324,12 +1335,25 @@
 
     <!-- ── Hero Header ──────────────────────── -->
     <div class="page-hero">
-      <div class="hero-text">
-        <img src="/jct-logo-seal.png" class="hero-logo-mark" alt="Joshua Creek Tennis Staff Hub" />
-        <h1 class="page-greeting" id="greeting">Good day.</h1>
-        <p class="page-sub" id="subheading">What do you need today?</p>
+      <svg class="hero-court-art" viewBox="0 0 800 280" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M70,280 L330,30"/>
+        <path d="M730,280 L470,30"/>
+        <path d="M195,280 L355,70"/>
+        <path d="M605,280 L445,70"/>
+        <path d="M40,268 L760,268"/>
+        <path d="M305,100 L495,100"/>
+        <path d="M400,268 L400,100"/>
+        <path class="hero-court-net" d="M245,160 L555,160"/>
+        <path class="hero-court-net" d="M245,160 L245,146 M278,160 L278,148 M311,160 L311,148 M344,160 L344,148 M377,160 L377,148 M400,160 L400,147 M423,160 L423,148 M456,160 L456,148 M489,160 L489,148 M522,160 L522,148 M555,160 L555,146"/>
+      </svg>
+      <img src="/jct-logo-seal.png" class="hero-logo-mark" alt="Joshua Creek Tennis Staff Hub" />
+      <div class="hero-main">
+        <div class="hero-avatar" id="hero-avatar"></div>
+        <div class="hero-text">
+          <h1 class="page-greeting" id="greeting">Good day.</h1>
+          <p class="page-sub" id="subheading">What do you need today?</p>
+        </div>
       </div>
-      <div class="hero-avatar" id="hero-avatar"></div>
     </div>
 
     <!-- ── Notification enrollment prompt (hidden until we know it's needed) ──────── -->
