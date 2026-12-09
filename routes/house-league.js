@@ -23,7 +23,6 @@ router.use((req, res, next) => {
 });
 const roleOf = id => { const s = db.getStaffById(id); return s ? s.role : null; };
 const isDesk = id => DESK_ROLES.includes(roleOf(id));
-const isMgmt = id => ['admin', 'manager'].includes(roleOf(id));
 const guard = (test, msg) => (req, res, next) => test(req.actingStaffId) ? next() : res.status(403).json({ error: msg });
 function reply(res, r) {
   if (r.error) return res.status(r.status || 400).json(r);
@@ -44,16 +43,24 @@ router.get('/:league/grid', (req, res) => {
 
 router.post('/:league/players', (req, res) => reply(res, db.addHousePlayer(req.params.league, req.body || {})));
 router.put('/players/:id', (req, res) => reply(res, db.updateHousePlayer(req.params.id, req.body || {})));
-router.delete('/players/:id', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.deleteHousePlayer(req.params.id)));
+router.delete('/players/:id', (req, res) => reply(res, db.deleteHousePlayer(req.params.id)));
 
-router.post('/:league/weeks', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.addHouseWeek(req.params.league, req.body || {})));
-router.delete('/weeks/:id', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.deleteHouseWeek(req.params.id, req.actingStaffId)));
+router.post('/:league/weeks', (req, res) => reply(res, db.addHouseWeek(req.params.league, req.body || {})));
+router.delete('/weeks/:id', (req, res) => reply(res, db.deleteHouseWeek(req.params.id, req.actingStaffId)));
 
-// One-level, time-boxed undo for the clear/delete actions below. Open to any desk
-// role — restoring recently-removed data is never itself destructive, even when
-// what's being restored is a management-only delete-week.
+// One-level, time-boxed undo for the clear/delete actions below.
 router.get('/undo-status', (req, res) => res.json(db.getHouseUndoStatus()));
-router.post('/undo', guard(isDesk, 'House League staff only'), (req, res) => reply(res, db.undoHouseWeekAction()));
+router.post('/undo', (req, res) => reply(res, db.undoHouseWeekAction()));
+
+// Full history — a timestamped, labeled snapshot of a league's weeks/attendance/away
+// marks/pairings taken before every Clear lineup, Delete week, or Restore. Unlike the
+// single-level undo above, any of these can be restored at any later time, not just
+// within a 5-minute window. Restoring itself snapshots first, so it's never a dead end.
+router.get('/:league/history', (req, res) => {
+  if (!validLeague(req.params.league)) return res.status(400).json({ error: 'Unknown league' });
+  res.json(db.getHouseHistory(req.params.league));
+});
+router.post('/history/:id/restore', (req, res) => reply(res, db.restoreHouseHistory(req.params.id, req.actingStaffId)));
 
 router.put('/:league/attendance', (req, res) => {
   const { weekId, playerId, status } = req.body || {};
@@ -64,11 +71,10 @@ router.delete('/:league/attendance', (req, res) => {
   reply(res, db.clearHouseAttendance(req.params.league, weekId, playerId));
 });
 
-// Bulk-clear every player's PLAY/BYE lineup for one week. Open to any desk role (not
-// management-only) — away marks live in their own store (hl_away_dates) now, so this
-// can no longer destroy data staff didn't mean to touch. Delete week below stays
-// management-only since it still wipes pairings/scores irreversibly.
-router.delete('/:league/weeks/:weekId/attendance', guard(isDesk, 'House League staff only'), (req, res) => {
+// Bulk-clear every player's PLAY/BYE lineup for one week. Safe for any desk role —
+// away marks live in their own store (hl_away_dates), untouched by this, and the
+// full-state history snapshot (above) covers reverting it even past the undo window.
+router.delete('/:league/weeks/:weekId/attendance', (req, res) => {
   reply(res, db.clearHouseWeekAttendance(req.params.league, req.params.weekId, req.actingStaffId));
 });
 
@@ -91,7 +97,7 @@ router.put('/sub-requests/:id/resolve', (req, res) => reply(res, db.resolveSubRe
 router.delete('/sub-requests/:id', (req, res) => reply(res, db.deleteSubRequest(req.params.id)));
 
 // Admin notes — free-form reminders for setting up matches. Any desk role can
-// add/read; delete is management only (mirrors sub-requests' delete rule).
+// add/read/delete.
 router.get('/:league/notes', (req, res) => {
   if (!validLeague(req.params.league)) return res.status(400).json({ error: 'Unknown league' });
   res.json(db.getHouseLeagueNotes(req.params.league));
@@ -100,7 +106,7 @@ router.post('/:league/notes', (req, res) => {
   if (!validLeague(req.params.league)) return res.status(400).json({ error: 'Unknown league' });
   reply(res, db.addHouseLeagueNote(req.params.league, req.actingStaffId, (req.body || {}).content));
 });
-router.delete('/notes/:id', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.deleteHouseLeagueNote(req.params.id)));
+router.delete('/notes/:id', (req, res) => reply(res, db.deleteHouseLeagueNote(req.params.id)));
 
 // Club-membership lookup for the Match Builder's one-off sub picker. Separate from
 // both the HL roster and the HL subs list — these are full club members who aren't
@@ -121,12 +127,11 @@ router.post('/:league/subs', (req, res) => {
   reply(res, db.addHouseLeagueSub(req.params.league, req.body || {}));
 });
 router.put('/subs/:id', (req, res) => reply(res, db.updateHouseLeagueSub(req.params.id, req.body || {})));
-router.delete('/subs/:id', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.deleteHouseLeagueSub(req.params.id)));
+router.delete('/subs/:id', (req, res) => reply(res, db.deleteHouseLeagueSub(req.params.id)));
 
-// Public-view password — management only to view/change
-router.get('/settings', guard(isMgmt, 'Management only'), (req, res) => res.json({ hasPassword: db.hasHouseLeaguePassword() }));
-router.put('/settings/password', guard(isMgmt, 'Management only'),
-  (req, res) => reply(res, db.setHouseLeaguePassword((req.body || {}).password)));
+// Public-view password — any desk role can view/change.
+router.get('/settings', (req, res) => res.json({ hasPassword: db.hasHouseLeaguePassword() }));
+router.put('/settings/password', (req, res) => reply(res, db.setHouseLeaguePassword((req.body || {}).password)));
 
 module.exports = router;
 

@@ -5181,7 +5181,7 @@ function deleteLessonInquiry(id) {
 // public view (no staff login) serves players — see routes/house-league.js.
 const HL_LEAGUES = ['MHL', 'WHL'];
 
-['hl_players', 'hl_weeks', 'hl_attendance', 'hl_away_dates', 'hl_pairings', 'hl_sub_requests', 'hl_notes', 'hl_subs'].forEach(function (t) {
+['hl_players', 'hl_weeks', 'hl_attendance', 'hl_away_dates', 'hl_pairings', 'hl_sub_requests', 'hl_notes', 'hl_subs', 'hl_history'].forEach(function (t) {
   if (!Array.isArray(_data[t])) { _data._seq[t] = 0; _data[t] = []; save(); }
 });
 if (!_data.hl_settings) { _data.hl_settings = { publicPasswordHash: null, publicTokens: [] }; save(); }
@@ -5511,6 +5511,55 @@ function setHouseAttendance(league, weekId, playerId, status) {
   save();
   return { ok: true, attendance: rec };
 }
+// Full-state history — a timestamped, labeled snapshot of one league's entire
+// weeks/attendance/away-marks/pairings, taken before anything that could meaningfully
+// lose work (Clear lineup, Delete week, or a Restore itself). Deliberately excludes
+// the roster (hl_players) — roster edits aren't the risk this exists for, and
+// restoring shouldn't resurrect/re-remove players as a side effect of a schedule
+// rollback. Capped per league so the data file can't grow unbounded.
+var HL_HISTORY_LIMIT = 30;
+function snapshotHouseLeague(league, label) {
+  var snap = {
+    id: nextId('hl_history'), league: league, created_at: now(), label: label,
+    data: {
+      weeks: _data.hl_weeks.filter(function (w) { return w.league === league; }).map(function (w) { return Object.assign({}, w); }),
+      attendance: _data.hl_attendance.filter(function (a) { return a.league === league; }).map(function (a) { return Object.assign({}, a); }),
+      away_dates: _data.hl_away_dates.filter(function (a) { return a.league === league; }).map(function (a) { return Object.assign({}, a); }),
+      pairings: _data.hl_pairings.filter(function (p) { return p.league === league; }).map(function (p) { return Object.assign({}, p); }),
+    },
+  };
+  _data.hl_history.push(snap);
+  var forLeague = _data.hl_history.filter(function (h) { return h.league === league; });
+  if (forLeague.length > HL_HISTORY_LIMIT) {
+    var dropIds = forLeague.slice(0, forLeague.length - HL_HISTORY_LIMIT).map(function (h) { return h.id; });
+    _data.hl_history = _data.hl_history.filter(function (h) { return dropIds.indexOf(h.id) === -1; });
+  }
+  return snap;
+}
+function getHouseHistory(league) {
+  return _data.hl_history.filter(function (h) { return h.league === league; })
+    .map(function (h) { return { id: h.id, created_at: h.created_at, label: h.label }; })
+    .sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+}
+// Restoring replaces a league's weeks/attendance/away-marks/pairings wholesale with
+// the snapshot's — including removing anything created for that league since the
+// snapshot was taken. That's the correct behavior for "reset to this point in time,"
+// but it's a real wholesale swap, not a merge. Snapshots the CURRENT state first
+// under its own label, so a restore is always itself reversible.
+function restoreHouseHistory(id, actingStaffId) {
+  id = parseInt(id);
+  var snap = _data.hl_history.find(function (h) { return h.id === id; });
+  if (!snap) return { error: 'Not found', status: 404 };
+  var league = snap.league;
+  snapshotHouseLeague(league, 'Before restoring to "' + snap.label + '"');
+  _data.hl_weeks = _data.hl_weeks.filter(function (w) { return w.league !== league; }).concat(snap.data.weeks);
+  _data.hl_attendance = _data.hl_attendance.filter(function (a) { return a.league !== league; }).concat(snap.data.attendance);
+  _data.hl_away_dates = _data.hl_away_dates.filter(function (a) { return a.league !== league; }).concat(snap.data.away_dates);
+  _data.hl_pairings = _data.hl_pairings.filter(function (p) { return p.league !== league; }).concat(snap.data.pairings);
+  save();
+  return { ok: true, restored: { league: league, label: snap.label } };
+}
+
 // Bulk-clear every player's PLAY/BYE lineup for one week in one click (e.g. redoing
 // the lineup after new players join) — leaves the week itself, any court
 // pairings/scores already entered for it, AND away marks (hl_away_dates, a separate
@@ -5518,6 +5567,7 @@ function setHouseAttendance(league, weekId, playerId, status) {
 function clearHouseWeekAttendance(league, weekId, actingStaffId) {
   weekId = parseInt(weekId);
   var week = _data.hl_weeks.find(function (w) { return w.id === weekId && w.league === league; });
+  snapshotHouseLeague(league, 'Before clearing "' + (week ? week.label : 'a week') + '"');
   var removed = _data.hl_attendance.filter(function (a) { return a.league === league && a.week_id === weekId; });
   _data.hl_attendance = _data.hl_attendance.filter(function (a) { return !(a.league === league && a.week_id === weekId); });
   _data.hl_undo = {
@@ -5572,6 +5622,7 @@ function deleteHouseWeek(id, actingStaffId) {
   id = parseInt(id);
   var week = _data.hl_weeks.find(function (w) { return w.id === id; });
   if (!week) return { ok: false };
+  snapshotHouseLeague(week.league, 'Before deleting "' + week.label + '"');
   var removedAttendance = _data.hl_attendance.filter(function (a) { return a.week_id === id; });
   var removedAwayDates = _data.hl_away_dates.filter(function (a) { return a.week_id === id; });
   var removedPairings = _data.hl_pairings.filter(function (p) { return p.week_id === id; });
@@ -5797,6 +5848,8 @@ module.exports = {
   clearHouseWeekAttendance,
   getHouseUndoStatus,
   undoHouseWeekAction,
+  getHouseHistory,
+  restoreHouseHistory,
   clearHouseAttendance,
   addHouseWeek,
   deleteHouseWeek,
