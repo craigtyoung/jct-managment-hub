@@ -131,8 +131,6 @@
       border-bottom: 1px solid var(--border-nav);
       flex-shrink: 0;
     }
-    .sidenav-brand-row { display: flex; align-items: center; gap: 10px; }
-    .sidenav-brand-mark { width: 30px; height: 30px; object-fit: contain; flex-shrink: 0; filter: brightness(0) invert(1) opacity(0.85); }
     .sidenav-brand-name {
       font-family: var(--font-display);
       font-size: 1rem; font-weight: 600;
@@ -272,7 +270,7 @@
        MAIN
     ───────────────────────────────────────────── */
     .main {
-      max-width: 960px; margin: 0 auto;
+      max-width: 1320px; margin: 0 auto;
       padding: 36px 32px 64px;
     }
 
@@ -299,8 +297,8 @@
     }
     .hero-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .hero-logo-mark {
-      width: 36px; opacity: 0.8;
-      margin-bottom: 14px;
+      width: 84px; opacity: 0.85;
+      margin-bottom: 16px;
     }
     .hero-text { flex: 1; }
     .page-greeting {
@@ -807,19 +805,6 @@
       padding: 4px 9px; border-radius: 7px; box-shadow: 0 3px 10px rgba(12,23,56,0.22); z-index: 200; pointer-events: none;
     }
 
-    .pro-pill {
-      display: inline-flex; align-items: center; gap: 5px;
-      font-size: 9px; font-weight: 700; letter-spacing: 0.10em; text-transform: uppercase;
-      background: rgba(94,200,232,0.14); color: #5ec8e8;
-      padding: 3px 9px; border-radius: 100px;
-    }
-    .brand-pro-pill {
-      display: inline-block; margin-top: 6px;
-      font-size: 8.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
-      background: rgba(169,221,243,0.16); color: #a9ddf3;
-      padding: 2px 8px; border-radius: 100px;
-    }
-
     /* ── Quick Check-In (Pro Mode) ── */
     .qci-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px 20px; margin-bottom: 20px; }
     .qci-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -945,10 +930,8 @@
     ───────────────────────────────────────────── */
     body.nav-light .sidenav { background: #ffffff; border-right: 1px solid var(--border); }
     body.nav-light .sidenav-brand { border-bottom: 1px solid var(--border); }
-    body.nav-light .sidenav-brand-mark { filter: none; opacity: 0.9; }
     body.nav-light .sidenav-brand-name { color: var(--text); }
     body.nav-light .sidenav-brand-tag { color: var(--text-3); }
-    body.nav-light .brand-pro-pill { background: rgba(47,158,95,0.12); color: #2f9e5f; }
     body.nav-light .nav-group-label { color: var(--text-3); }
     body.nav-light .nav-link { color: var(--text-2); }
     body.nav-light .nav-link:hover { color: var(--text); background: var(--surface-2); }
@@ -1062,14 +1045,8 @@
   ══════════════════════════════════════════ -->
   <nav class="sidenav">
     <div class="sidenav-brand">
-      <div class="sidenav-brand-row">
-        <img src="/jct-logo.png" class="sidenav-brand-mark" alt="" />
-        <div>
-          <div class="sidenav-brand-name">Joshua Creek</div>
-          <div class="sidenav-brand-tag">Staff Hub</div>
-        </div>
-      </div>
-      <span class="brand-pro-pill pro-only">🎾 Pro Mode</span>
+      <div class="sidenav-brand-name">Joshua Creek</div>
+      <div class="sidenav-brand-tag">Staff Hub</div>
     </div>
 
     <div class="sidenav-body">
@@ -1326,7 +1303,6 @@
         <button id="mode-office" onclick="setMode('admin')">Office</button>
         <button id="mode-pro" onclick="setMode('pro')">Pro</button>
       </div>
-      <span id="mode-locked-pill" class="pro-pill" style="display:none">🎾 Pro Mode</span>
       <div class="ts-status">
         <div class="status-dot"></div>
         <span style="font-size:11px;color:var(--text-3)">All systems online</span>
