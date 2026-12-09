@@ -282,6 +282,7 @@
     .page-hero {
       position: relative;
       overflow: hidden;
+      display: flex; align-items: center; justify-content: space-between; gap: 24px;
       margin-bottom: 28px;
       padding: 40px 44px;
       background: linear-gradient(135deg, #ffffff 0%, #eaf1fb 55%, #b1c9fb 100%);
@@ -299,17 +300,18 @@
       position: absolute; inset: 0; width: 100%; height: 100%;
       z-index: -1;
       color: var(--navy);
-      opacity: 0.05;
+      opacity: 0.14;
       pointer-events: none;
     }
-    .hero-court-art path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-    .hero-court-art .hero-court-net { stroke-width: 1.1; }
+    .hero-court-art path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+    .hero-court-art .hero-court-net { stroke-width: 1.6; }
     .hero-logo-mark {
-      width: 130px;
-      margin-bottom: 20px;
+      width: 110px;
+      flex-shrink: 0;
       display: block;
     }
-    .hero-main { display: flex; align-items: center; gap: 16px; }
+    .hero-main { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+    .hero-main .hero-text { text-align: right; }
     .hero-avatar {
       width: 60px; height: 60px; border-radius: 50%; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
@@ -616,10 +618,11 @@
       /* Condensed hero: just the avatar + greeting row, in-hero logo and court art
          hidden — the shared .jct-mhead bar injected by topnav.js already shows a
          JCT mark top-left on every page, so the in-hero logo would be a duplicate. */
-      .page-hero { padding: 14px 16px; margin-bottom: 20px; }
+      .page-hero { justify-content: flex-start; padding: 14px 16px; margin-bottom: 20px; }
       .hero-logo-mark, .hero-court-art { display: none; }
       .hero-avatar { width: 44px; height: 44px; }
       .hero-text { flex: 1; min-width: 0; }
+      .hero-main .hero-text { text-align: left; }
       .page-greeting { font-size: 1.2rem; margin-bottom: 2px; }
       .page-sub { font-size: 12px; }
       /* Keep the assistant button above the bottom nav */
