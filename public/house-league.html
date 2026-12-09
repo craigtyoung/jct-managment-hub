@@ -450,7 +450,7 @@
       if (navAv && window.staffAvatar) staffAvatar(navAv, me.id, me.name, me.color || '#2c5c9c');
       isMgmt = me.role === 'admin' || me.role === 'manager';
       if (isMgmt) document.getElementById('nav-settings').style.display = '';
-      if (isMgmt) checkUndoStatus();
+      checkUndoStatus(); // every desk role can now clear a lineup, so every role can see/undo it
       await switchLeague('MHL');
     }
 
@@ -757,15 +757,13 @@
       const active = roster.filter(p => p.active !== false);
       const table = document.getElementById('sched-grid');
       if (!sessionWeeks.length || !active.length) { table.innerHTML = '<tr><td class="empty">Nothing to show yet.</td></tr>'; return; }
-      const weekTh = w => isMgmt
-        ? `<th>${esc(w.label)}<div class="wk-tools">
+      const weekTh = w => `<th>${esc(w.label)}<div class="wk-tools">
              <button class="wk-menu-btn" title="Week actions" onclick="toggleWeekMenu(event,${w.id})">&#8942;</button>
              <div class="wk-menu" id="wk-menu-${w.id}" style="display:none">
                <button onclick="closeWeekMenus();openWeekAction('clear',${w.id})">Clear lineup</button>
-               <button class="danger" onclick="closeWeekMenus();openWeekAction('delete',${w.id})">Delete week</button>
+               ${isMgmt ? `<button class="danger" onclick="closeWeekMenus();openWeekAction('delete',${w.id})">Delete week</button>` : ''}
              </div>
-           </div></th>`
-        : `<th>${esc(w.label)}</th>`;
+           </div></th>`;
       const head = '<tr><th class="name-th">Player</th>' + sessionWeeks.map(weekTh).join('') + '<th>Total</th></tr>';
       const body = active.map(p => {
         const cells = sessionWeeks.map(w => {

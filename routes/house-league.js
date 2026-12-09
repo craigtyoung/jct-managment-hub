@@ -49,11 +49,11 @@ router.delete('/players/:id', guard(isMgmt, 'Management only'), (req, res) => re
 router.post('/:league/weeks', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.addHouseWeek(req.params.league, req.body || {})));
 router.delete('/weeks/:id', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.deleteHouseWeek(req.params.id, req.actingStaffId)));
 
-// One-level, time-boxed undo for the clear/delete actions below — any desk role can
-// check status, only management can trigger the restore (mirrors the gate on the
-// actions themselves).
+// One-level, time-boxed undo for the clear/delete actions below. Open to any desk
+// role — restoring recently-removed data is never itself destructive, even when
+// what's being restored is a management-only delete-week.
 router.get('/undo-status', (req, res) => res.json(db.getHouseUndoStatus()));
-router.post('/undo', guard(isMgmt, 'Management only'), (req, res) => reply(res, db.undoHouseWeekAction()));
+router.post('/undo', guard(isDesk, 'House League staff only'), (req, res) => reply(res, db.undoHouseWeekAction()));
 
 router.put('/:league/attendance', (req, res) => {
   const { weekId, playerId, status } = req.body || {};
@@ -64,9 +64,11 @@ router.delete('/:league/attendance', (req, res) => {
   reply(res, db.clearHouseAttendance(req.params.league, weekId, playerId));
 });
 
-// Bulk-clear every player's attendance for one week (management only — same gate as
-// delete week below, since it wipes data in one shot rather than a single cell).
-router.delete('/:league/weeks/:weekId/attendance', guard(isMgmt, 'Management only'), (req, res) => {
+// Bulk-clear every player's PLAY/BYE lineup for one week. Open to any desk role (not
+// management-only) — away marks live in their own store (hl_away_dates) now, so this
+// can no longer destroy data staff didn't mean to touch. Delete week below stays
+// management-only since it still wipes pairings/scores irreversibly.
+router.delete('/:league/weeks/:weekId/attendance', guard(isDesk, 'House League staff only'), (req, res) => {
   reply(res, db.clearHouseWeekAttendance(req.params.league, req.params.weekId, req.actingStaffId));
 });
 
