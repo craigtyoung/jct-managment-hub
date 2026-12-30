@@ -661,10 +661,28 @@
     // (used to live in its own separate "Manual entries" section below everything
     // else, so it never sat in proper date order with the rest of the period).
     function renderManualRow(m, person) {
+      const key = `m${m.id}`;
       const dt = new Date(m.date + 'T12:00:00');
       const dateLabel = `${DAY_SHORT[dt.getDay()]} ${MONTHS[dt.getMonth()].slice(0,3)} ${dt.getDate()}`;
       const h = calcHours(m.actual_start, m.actual_end);
       const canDel = isManagement || m.staff_id === me.id;
+
+      window._rowData[key] = m;
+
+      const editBtn = canDel
+        ? `<button class="edit-times-btn" onclick="openOverride('${key}')">Edit times</button>` : '';
+
+      const overrideForm = canDel ? `
+        <div class="override-form" id="override-${key}">
+          <span class="ov-label">Start</span>
+          <input type="time" class="time-input" id="ov-start-${key}" value="${m.actual_start || ''}">
+          <span class="sep">–</span>
+          <span class="ov-label" style="width:30px">End</span>
+          <input type="time" class="time-input" id="ov-end-${key}" value="${m.actual_end || ''}">
+          <button class="ov-save-btn" onclick="saveManualOverride('${key}', ${m.id})">Save</button>
+          <button class="ov-cancel-btn" onclick="closeOverride('${key}')">Cancel</button>
+        </div>` : '';
+
       return `<div class="shift-row">
         <div class="shift-cb-wrap" style="color:var(--green);text-align:center;font-size:13px;width:17px">✓</div>
         <span class="shift-row-date">${dateLabel}</span>
@@ -673,10 +691,12 @@
           <span style="font-size:12.5px;font-weight:600;color:var(--text-2)">${esc(m.program || 'Manual entry')}</span>
           <span class="manual-badge">${m.category === 'academy' ? 'Academy' : 'Off Court'}</span>
           ${m.notes ? `<span style="font-size:11px;color:var(--text-3);font-style:italic">${esc(m.notes)}</span>` : ''}
+          ${editBtn}
           ${canDel ? `<button class="edit-times-btn" onclick="deleteManual(${m.id})">Remove</button>` : ''}
         </div>
         ${h ? `<span class="shift-hours">${fmtHours(h)}</span>` : ''}
-      </div>`;
+      </div>
+      ${overrideForm}`;
     }
 
     // Persistent "+ Add manual entry" affordance at the bottom of the card — the
@@ -731,6 +751,18 @@
       await fetch('/api/pro-timesheet/entry', {
         method:'PUT', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({ staff_id: staffId, date, slot_id: slotId, actual_start: start, actual_end: end, program: (window._rowData[key]||{}).program, notes: note })
+      });
+      load(true);
+    }
+
+    async function saveManualOverride(key, id) {
+      const start = document.getElementById('ov-start-'+key)?.value;
+      const end   = document.getElementById('ov-end-'+key)?.value;
+      if (!start || !end) { alert('Enter both start and end times.'); return; }
+      const cached = window._rowData[key] || {};
+      await fetch('/api/pro-timesheet/manual/' + id, {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ actual_start: start, actual_end: end, program: cached.program, category: cached.category, notes: cached.notes })
       });
       load(true);
     }

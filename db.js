@@ -4681,6 +4681,22 @@ function getProTimesheetEntryById(id) {
   return (_data.pro_timesheet_entries || []).find(e => e.id === parseInt(id));
 }
 
+// Edit a manual line's times/details. Per-field updates (not a whole-object
+// merge) so an edit that only sends times never clobbers program/category/notes.
+function updateProManualEntry(id, { actualStart, actualEnd, program, notes, category, updatedBy }) {
+  const entry = (_data.pro_timesheet_entries || []).find(e => e.id === parseInt(id) && e.source === 'manual');
+  if (!entry) return null;
+  if (actualStart !== undefined) entry.actual_start = actualStart || null;
+  if (actualEnd   !== undefined) entry.actual_end   = actualEnd   || null;
+  if (program     !== undefined) entry.program      = program;
+  if (notes       !== undefined) entry.notes        = notes || '';
+  if (category === 'academy' || category === 'off_court') entry.category = category;
+  entry.updated_by = updatedBy;
+  entry.updated_at = now();
+  save();
+  return entry;
+}
+
 function deleteProTimesheetEntry(id) {
   const before = (_data.pro_timesheet_entries || []).length;
   _data.pro_timesheet_entries = (_data.pro_timesheet_entries || []).filter(e => e.id !== parseInt(id));
@@ -5985,6 +6001,7 @@ module.exports = {
   upsertProTimesheetEntry,
   addProManualEntry,
   getProTimesheetEntryById,
+  updateProManualEntry,
   deleteProTimesheetEntry,
   getTeachingPros,
   isTeachingPro,

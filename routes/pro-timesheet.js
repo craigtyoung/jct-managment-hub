@@ -129,6 +129,26 @@ router.post('/manual', (req, res) => {
   res.json({ ok: true, item });
 });
 
+// PUT /manual/:id — edit an existing manual line's times/details (own; management any)
+router.put('/manual/:id', (req, res) => {
+  const acting = db.getStaffById(req.actingStaffId);
+  if (!acting) return res.status(401).json({ error: 'Not authenticated' });
+  const entry = db.getProTimesheetEntryById(req.params.id);
+  if (!entry || entry.source !== 'manual') return res.status(404).json({ error: 'Not found' });
+  if (entry.staff_id !== req.actingStaffId && !isManagement(acting)) {
+    return res.status(403).json({ error: 'Not authorised' });
+  }
+  const { actual_start, actual_end, program, notes, category } = req.body;
+  if (!actual_start || !actual_end) {
+    return res.status(400).json({ error: 'actual_start, actual_end required' });
+  }
+  const updated = db.updateProManualEntry(req.params.id, {
+    actualStart: actual_start, actualEnd: actual_end, program, notes, category,
+    updatedBy: req.actingStaffId,
+  });
+  res.json({ ok: true, item: updated });
+});
+
 // DELETE /entry/:id — unconfirm a class row or remove a manual line (own; management any)
 router.delete('/entry/:id', (req, res) => {
   const acting = db.getStaffById(req.actingStaffId);
